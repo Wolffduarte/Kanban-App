@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>📋 Kanban Board</title>
+<link rel="manifest" href="/static/manifest.json">
+<style>
+:root{
+  --primary:#2563eb;--primary-light:#3b82f6;--primary-dark:#1d4ed8;
+  --accent:#f59e0b;--bg:#f1f5f9;--card:#fff;--text:#1e293b;
+  --muted:#64748b;--danger:#ef4444;--success:#22c55e;--warning:#f59e0b;
+  --col-bg:#e2e8f0;--radius:10px;--shadow:0 2px 8px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.header{background:var(--primary);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);position:sticky;top:0;z-index:100;}
+.header h1{font-size:1.2rem;font-weight:700;flex:1;}
+.header .user-info{display:flex;align-items:center;gap:8px;font-size:.85rem;}
+.btn{padding:8px 16px;border:none;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:.15s;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-ghost{background:rgba(255,255,255,.2);color:#fff;}
+.btn-ghost:hover{background:rgba(255,255,255,.3);}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-sm{padding:6px 12px;font-size:.8rem;}
+/* Auth */
+.auth-container{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;}
+.auth-box{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:32px;width:100%;max-width:400px;}
+.auth-box h2{margin-bottom:20px;text-align:center;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px;color:var(--muted);}
+.form-group input,.form-group textarea,.form-group select{
+  width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:8px;font-size:1rem;outline:none;font-family:inherit;
+}
+.form-group input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+.auth-link{text-align:center;margin-top:12px;font-size:.85rem;color:var(--muted);}
+.auth-link a{color:var(--primary);cursor:pointer;}
+/* Dashboard */
+.dashboard{padding:20px;max-width:1200px;margin:0 auto;}
+.dashboard-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+.projects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.project-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;cursor:pointer;transition:.15s;border-left:4px solid var(--primary);}
+.project-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.12);}
+.project-card h3{margin-bottom:8px;}
+.project-card .meta{font-size:.8rem;color:var(--muted);}
+.project-card .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:.7rem;font-weight:600;margin-top:8px;}
+/* Board */
+.board-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--card);border-bottom:1px solid #e2e8f0;}
+.board{padding:20px;overflow-x:auto;}
+.board-columns{display:flex;gap:16px;min-height:calc(100vh - 140px);padding:0 20px;}
+.column{background:var(--col-bg);border-radius:var(--radius);min-width:280px;max-width:280px;display:flex;flex-direction:column;}
+.column-header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font-weight:700;font-size:.9rem;}
+.column-header .count{background:var(--primary);color:#fff;padding:2px 8px;border-radius:12px;font-size:.75rem;}
+.column-body{flex:1;padding:8px;overflow-y:auto;min-height:60px;}
+.column-body.drag-over{background:rgba(37,99,235,.1);border:2px dashed var(--primary);border-radius:8px;}
+/* Cards */
+.card{background:var(--card);border-radius:8px;box-shadow:var(--shadow);padding:12px;margin-bottom:8px;cursor:grab;transition:.15s;border-left:3px solid transparent;}
+.card:active{cursor:grabbing;}
+.card:hover{box-shadow:0 4px 12px rgba(0,0,0,.12);}
+.card.dragging{opacity:.5;transform:rotate(2deg);}
+.card .titulo{font-weight:600;font-size:.9rem;margin-bottom:6px;}
+.card .descripcion{font-size:.8rem;color:var(--muted);margin-bottom:8px;}
+.card .tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;}
+.tag{padding:2px 6px;border-radius:4px;font-size:.65rem;font-weight:600;}
+.tag-alta{background:#fee2e2;color:#dc2626;}
+.tag-media{background:#fef3c7;color:#d97706;}
+.tag-baixa{background:#d1fae5;color:#059669;}
+.tag-urgente{background:#fecaca;color:#991b1b;}
+.card .footer{display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:var(--muted);}
+.card .assignee{width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;}
+.card .priority-dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--card);border-radius:var(--radius);width:100%;max-width:500px;max-height:85vh;overflow-y:auto;padding:24px;animation:slideUp .2s ease;}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal h2{margin-bottom:16px;}
+.modal .close{float:right;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted);}
+.modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;}
+/* Comments */
+.comments{margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px;}
+.comment{padding:8px 0;border-bottom:1px solid #f1f5f9;}
+.comment .author{font-weight:600;font-size:.85rem;}
+.comment .text{font-size:.85rem;color:var(--muted);margin-top:2px;}
+.comment-form{display:flex;gap:8px;margin-top:8px;}
+.comment-form input{flex:1;padding:8px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:.9rem;}
+/* Notifications */
+.notif-panel{position:fixed;top:60px;right:20px;width:320px;background:var(--card);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:150;display:none;max-height:400px;overflow-y:auto;}
+.notif-panel.show{display:block;}
+.notif-item{padding:12px 16px;border-bottom:1px solid #f1f5f9;cursor:pointer;}
+.notif-item:hover{background:#f8fafc;}
+.notif-item.unread{background:#eff6ff;}
+.notif-item .title{font-weight:600;font-size:.85rem;}
+.notif-item .msg{font-size:.8rem;color:var(--muted);margin-top:2px;}
+.notif-item .time{font-size:.7rem;color:var(--muted);margin-top:4px;}
+/* Toast */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:12px 24px;border-radius:8px;font-size:.9rem;z-index:300;opacity:0;transition:.3s;pointer-events:none;}
+.toast.show{opacity:1;}
+/* Responsive */
+@media(max-width:768px){
+  .board-columns{flex-direction:column;}
+  .column{max-width:100%;min-width:100%;}
+  .projects-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header" id="header" style="display:none;">
+  <span style="font-size:1.5rem;">📋</span>
+  <h1>Kanban</h1>
+  <div class="user-info">
+    <button class="btn btn-ghost btn-sm" onclick="toggleNotif()" id="notifBtn">🔔 <span id="notifCount" style="background:var(--danger);border-radius:50%;padding:1px 5px;font-size:.7rem;display:none;">0</span></button>
+    <span id="userName"></span>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+  </div>
+</header>
+
+<!-- Notification Panel -->
+<div class="notif-panel" id="notifPanel"></div>
+
+<!-- Auth View -->
+<div class="auth-container" id="authView">
+  <div class="auth-box">
+    <h2 id="authTitle">🔐 Iniciar Sesión</h2>
+    <form id="authForm">
+      <div class="form-group" id="nameGroup" style="display:none;">
+        <label>Nombre</label>
+        <input type="text" id="regNombre" placeholder="Tu nombre">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="authEmail" required placeholder="tu@email.com">
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="authPassword" required placeholder="••••••••">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;" id="authBtn">Entrar</button>
+    </form>
+    <p class="auth-link" id="authLink">¿No tienes cuenta? <a onclick="toggleAuthMode()">Regístrate</a></p>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div class="dashboard" id="dashboardView" style="display:none;">
+  <div class="dashboard-header">
+    <h2>📁 Mis Proyectos</h2>
+    <button class="btn btn-primary" onclick="openProjectModal()">+ Nuevo Proyecto</button>
+  </div>
+  <div class="projects-grid" id="projectsGrid"></div>
+</div>
+
+<!-- Board View -->
+<div id="boardView" style="display:none;">
+  <div class="board-header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="btn btn-ghost" onclick="goToDashboard()" style="color:var(--text);">← Volver</button>
+      <h2 id="boardTitle"></h2>
+    </div>
+    <div>
+      <button class="btn btn-primary btn-sm" onclick="openCardModal()">+ Nueva Tarjeta</button>
+      <button class="btn btn-ghost btn-sm" onclick="openColumnModal()">+ Columna</button>
+    </div>
+  </div>
+  <div class="board-columns" id="boardColumns"></div>
+</div>
+
+<!-- Modal: Project -->
+<div class="modal-overlay" id="projectModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('projectModal')">✕</button>
+    <h2>📁 Nuevo Proyecto</h2>
+    <form onsubmit="saveProject(event)">
+      <div class="form-group">
+        <label>Nombre del proyecto</label>
+        <input type="text" id="projNombre" required placeholder="Ej. Lanzamiento producto">
+      </div>
+      <div class="form-group">
+        <label>Descripción</label>
+        <textarea id="projDescripcion" rows="3" placeholder="Descripción breve..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Color</label>
+        <input type="color" id="projColor" value="#2563eb" style="width:60px;height:36px;">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('projectModal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Crear Proyecto</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Card -->
+<div class="modal-overlay" id="cardModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('cardModal')">✕</button>
+    <h2 id="cardModalTitle">📝 Nueva Tarjeta</h2>
+    <form onsubmit="saveCard(event)">
+      <input type="hidden" id="cardId">
+      <div class="form-group">
+        <label>Título</label>
+        <input type="text" id="cardTitulo" required placeholder="Nombre de la tarea">
+      </div>
+      <div class="form-group">
+        <label>Descripción</label>
+        <textarea id="cardDescripcion" rows="3" placeholder="Detalles..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Asignar a</label>
+        <select id="cardAsignado">
+          <option value="">Sin asignar</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Prioridad</label>
+        <select id="cardPrioridad">
+          <option value="baja">🟢 Baja</option>
+          <option value="media" selected>🟡 Media</option>
+          <option value="alta">🟠 Alta</option>
+          <option value="urgente">🔴 Urgente</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Fecha límite</label>
+        <input type="date" id="cardFechaLimite">
+      </div>
+      <div class="form-group">
+        <label>Columna</label>
+        <select id="cardColumn"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('cardModal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveCardBtn">Guardar</button>
+      </div>
+    </form>
+    <div class="comments" id="cardComments"></div>
+    <form class="comment-form" onsubmit="addComment(event)">
+      <input type="text" id="commentInput" placeholder="Escribe un comentario...">
+      <button type="submit" class="btn btn-primary btn-sm">Enviar</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Column -->
+<div class="modal-overlay" id="columnModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('columnModal')">✕</button>
+    <h2>📊 Nueva Columna</h2>
+    <form onsubmit="saveColumn(event)">
+      <div class="form-group">
+        <label>Nombre</label>
+        <input type="text" id="colNombre" required placeholder="Ej. En revisión">
+      </div>
+      <div class="form-group">
+        <label>Color</label>
+        <input type="color" id="colColor" value="#E8A87C" style="width:60px;height:36px;">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('columnModal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Crear Columna</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API='';
+let token=localStorage.getItem('token')||'';
+let currentUser=null;
+let currentProjectId=null;
+let currentCardId=null;
+let authMode='login';
+
+// ── API ──
+async function api(path,opts={}){
+  const headers={};
+  if(token) headers['Authorization']='Bearer '+token;
+  if(!(opts.body instanceof FormData)&&opts.body&&typeof opts.body==='object'){
+    headers['Content-Type']='application/json';
+    opts.body=JSON.stringify(opts.body);
+  }
+  const r=await fetch(API+path,{...opts,headers:{...headers,...(opts.headers||{})}});
+  if(r.status===401){logout();throw new Error('Sesión expirada');}
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Error');}
+  const ct=r.headers.get('content-type')||'';
+  return ct.includes('json')?r.json():r.text();
+}
+
+// ── Toast ──
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast show '+type;
+  setTimeout(()=>t.className='toast',2500);
+}
+
+// ── Auth ──
+function toggleAuthMode(){
+  authMode=authMode==='login'?'register':'login';
+  document.getElementById('authTitle').textContent=authMode==='login'?'🔐 Iniciar Sesión':'📝 Registrarse';
+  document.getElementById('authBtn').textContent=authMode==='login'?'Entrar':'Registrarse';
+  document.getElementById('nameGroup').style.display=authMode==='register'?'block':'none';
+  document.getElementById('authLink').innerHTML=authMode==='login'?'¿No tienes cuenta? <a onclick="toggleAuthMode()">Regístrate</a>':'¿Ya tienes cuenta? <a onclick="toggleAuthMode()">Inicia sesión</a>';
+}
+
+document.getElementById('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const email=document.getElementById('authEmail').value;
+  const password=document.getElementById('authPassword').value;
+  try{
+    const url=authMode==='login'?'/api/auth/login':'/api/auth/register';
+    const body=authMode==='login'?{email,password}:{nombre:document.getElementById('regNombre').value,email,password};
+    const data=await api(url,{method:'POST',body});
+    token=data.token;localStorage.setItem('token',token);
+    currentUser=data.user;
+    showApp();
+  }catch(err){showToast('❌ '+err.message,'error');}
+});
+
+function logout(){
+  token='';currentUser=null;localStorage.removeItem('token');
+  document.getElementById('header').style.display='none';
+  document.getElementById('authView').style.display='flex';
+  document.getElementById('dashboardView').style.display='none';
+  document.getElementById('boardView').style.display='none';
+}
+
+// ── App Init ──
+async function showApp(){
+  if(!token){document.getElementById('authView').style.display='flex';return;}
+  try{
+    currentUser=await api('/api/auth/me');
+  }catch{logout();return;}
+  document.getElementById('authView').style.display='none';
+  document.getElementById('header').style.display='flex';
+  document.getElementById('userName').textContent=currentUser.nombre;
+  loadDashboard();
+}
+
+// ── Dashboard ──
+async function loadDashboard(){
+  document.getElementById('dashboardView').style.display='block';
+  document.getElementById('boardView').style.display='none';
+  try{
+    const projects=await api('/api/projects');
+    renderProjects(projects);
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+function renderProjects(projects){
+  const el=document.getElementById('projectsGrid');
+  if(!projects.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted);">No hay proyectos.<br>Crea uno nuevo para empezar.</div>';return;}
+  el.innerHTML=projects.map(p=>`
+    <div class="project-card" style="border-left-color:${p.color||'var(--primary)'}" onclick="openBoard(${p.id},'${esc(p.nombre)}')">
+      <h3>${esc(p.nombre)}</h3>
+      <div class="meta">${esc(p.descripcion||'Sin descripción')}</div>
+      <div class="badge" style="background:${p.color||'var(--primary)'}20;color:${p.color||'var(--primary)'}">Abrir →</div>
+    </div>
+  `).join('');
+}
+
+function openProjectModal(){
+  document.getElementById('projNombre').value='';
+  document.getElementById('projDescripcion').value='';
+  document.getElementById('projectModal').classList.add('show');
+}
+
+async function saveProject(e){
+  e.preventDefault();
+  try{
+    await api('/api/projects',{method:'POST',body:{nombre:document.getElementById('projNombre').value,descripcion:document.getElementById('projDescripcion').value,color:document.getElementById('projColor').value}});
+    closeModal('projectModal');showToast('✅ Proyecto creado','success');loadDashboard();
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+// ── Board ──
+async function openBoard(projectId,title){
+  currentProjectId=projectId;
+  document.getElementById('dashboardView').style.display='none';
+  document.getElementById('boardView').style.display='block';
+  document.getElementById('boardTitle').textContent=title;
+  await loadColumns();await loadCards();
+}
+
+function goToDashboard(){loadDashboard();}
+
+async function loadColumns(){
+  try{
+    const cols=await api(`/api/projects/${currentProjectId}/columns`);
+    renderColumns(cols);
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+function renderColumns(columns){
+  const el=document.getElementById('boardColumns');
+  el.innerHTML=columns.map(c=>`
+    <div class="column" data-id="${c.id}">
+      <div class="column-header">
+        <span>${esc(c.nombre)} <span class="count" id="colCount${c.id}">0</span></span>
+        <button class="btn btn-sm" style="background:none;color:var(--muted);" onclick="deleteColumn(${c.id})">🗑️</button>
+      </div>
+      <div class="column-body" id="col${c.id}" ondrop="dropCard(event)" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)"></div>
+    </div>
+  `).join('');
+}
+
+async function loadCards(){
+  try{
+    const cards=await api(`/api/projects/${currentProjectId}/cards`);
+    // Count per column
+    const counts={};
+    cards.forEach(c=>{counts[c.column_id]=(counts[c.column_id]||0)+1;});
+    Object.keys(counts).forEach(cid=>{const el=document.getElementById('colCount'+cid);if(el)el.textContent=counts[cid];});
+    // Render cards
+    cards.forEach(c=>{
+      const col=document.getElementById('col'+c.column_id);
+      if(col)col.appendChild(createCardEl(c));
+    });
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+function createCardEl(card){
+  const div=document.createElement('div');
+  div.className='card';div.draggable=true;div.dataset.id=card.id;
+  div.ondragstart=e=>{e.dataTransfer.setData('cardId',card.id);div.classList.add('dragging');};
+  div.ondragend=()=>div.classList.remove('dragging');
+  div.ondblclick=()=>openCardModal(card.id);
+  const prioClass='tag-'+card.prioridad;
+  div.innerHTML=`
+    <div class="titulo">${esc(card.titulo)}</div>
+    ${card.descripcion?`<div class="descripcion">${esc(card.descripcion)}</div>`:''}
+    <div class="tags"><span class="tag ${prioClass}">${card.prioridad}</span></div>
+    <div class="footer">
+      ${card.fecha_limite?`📅 ${card.fecha_limite}`:''}
+      ${card.asignado_a_user?`<div class="assignee">${esc(card.asignado_a_user.nombre).charAt(0)}</div>`:''}
+    </div>`;
+  return div;
+}
+
+// ── Drag & Drop ──
+function allowDrop(e){e.preventDefault();e.currentTarget.classList.add('drag-over');}
+function leaveDrop(e){e.currentTarget.classList.remove('drag-over');}
+
+async function dropCard(e){
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const cardId=e.dataTransfer.getData('cardId');
+  const columnId=parseInt(e.currentTarget.id.replace('col',''));
+  if(!cardId||!columnId)return;
+  try{
+    await api(`/api/cards/${cardId}/move`,{method:'PUT',body:new URLSearchParams({column_id:String(columnId)})});
+    await loadCards();await loadColumns();
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+// ── Cards Modal ──
+async function openCardModal(cardId){
+  currentCardId=cardId;
+  const isNew=!cardId;
+  document.getElementById('cardModalTitle').textContent=isNew?'📝 Nueva Tarjeta':'✏️ Editar Tarjeta';
+  document.getElementById('saveCardBtn').textContent=isNew?'Crear':'Guardar';
+  
+  if(isNew){
+    document.getElementById('cardId').value='';
+    document.getElementById('cardTitulo').value='';
+    document.getElementById('cardDescripcion').value='';
+    document.getElementById('cardPrioridad').value='media';
+    document.getElementById('cardFechaLimite').value='';
+    document.getElementById('cardComments').innerHTML='';
+  }else{
+    try{
+      const cards=await api(`/api/projects/${currentProjectId}/cards`);
+      const card=cards.find(c=>c.id===cardId);
+      if(!card)return;
+      document.getElementById('cardId').value=card.id;
+      document.getElementById('cardTitulo').value=card.titulo;
+      document.getElementById('cardDescripcion').value=card.descripcion||'';
+      document.getElementById('cardPrioridad').value=card.prioridad||'media';
+      document.getElementById('cardFechaLimite').value=card.fecha_limite||'';
+      // Load comments
+      const comments=await api(`/api/cards/${cardId}/comments`);
+      document.getElementById('cardComments').innerHTML=comments.map(c=>`
+        <div class="comment"><div class="author">${esc(c.user?.nombre||'Anónimo')}</div><div class="text">${esc(c.contenido)}</div></div>
+      `).join('');
+    }catch(err){showToast('❌ '+err.message,'error');}
+  }
+  
+  // Populate column select
+  const cols=await api(`/api/projects/${currentProjectId}/columns`);
+  document.getElementById('cardColumn').innerHTML=cols.map(c=>`<option value="${c.id}" ${c.id===card?.column_id?'selected':''}>${esc(c.nombre)}</option>`).join('');
+  
+  document.getElementById('cardModal').classList.add('show');
+}
+
+async function saveCard(e){
+  e.preventDefault();
+  const cardId=document.getElementById('cardId').value;
+  const data={
+    column_id:parseInt(document.getElementById('cardColumn').value),
+    titulo:document.getElementById('cardTitulo').value,
+    descripcion:document.getElementById('cardDescripcion').value,
+    prioridad:document.getElementById('cardPrioridad').value,
+    fecha_limite:document.getElementById('cardFechaLimite').value||null,
+    asignado_a:document.getElementById('cardAsignado').value||null
+  };
+  try{
+    if(cardId){
+      await api(`/api/cards/${cardId}`,{method:'PUT',body:data});
+    }else{
+      await api(`/api/projects/${currentProjectId}/cards`,{method:'POST',body:data});
+    }
+    closeModal('cardModal');showToast('✅ Tarjeta guardada','success');
+    await loadCards();await loadColumns();
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+async function addComment(e){
+  e.preventDefault();
+  const input=document.getElementById('commentInput');
+  if(!input.value.trim())return;
+  try{
+    await api(`/api/cards/${currentCardId}/comments`,{method:'POST',body:{contenido:input.value}});
+    input.value='';
+    openCardModal(currentCardId);
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+// ── Column Modal ──
+function openColumnModal(){
+  document.getElementById('colNombre').value='';
+  document.getElementById('columnModal').classList.add('show');
+}
+
+async function saveColumn(e){
+  e.preventDefault();
+  try{
+    await api(`/api/projects/${currentProjectId}/columns`,{method:'POST',body:{nombre:document.getElementById('colNombre').value,color:document.getElementById('colColor').value}});
+    closeModal('columnModal');showToast('✅ Columna creada','success');
+    await loadColumns();
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+async function deleteColumn(colId){
+  if(!confirm('¿Eliminar esta columna y todas sus tarjetas?'))return;
+  try{
+    await api(`/api/columns/${colId}`,{method:'DELETE'});
+    await loadColumns();await loadCards();
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+// ── Notifications ──
+async function toggleNotif(){
+  const panel=document.getElementById('notifPanel');
+  const isShow=panel.classList.contains('show');
+  if(isShow){panel.classList.remove('show');return;}
+  try{
+    const notifs=await api('/api/notifications');
+    renderNotifs(notifs);
+    panel.classList.add('show');
+  }catch(err){showToast('❌ '+err.message,'error');}
+}
+
+function renderNotifs(notifs){
+  const el=document.getElementById('notifPanel');
+  if(!notifs.length){el.innerHTML='<div style="padding:20px;text-align:center;color:var(--muted);">Sin notificaciones</div>';return;}
+  el.innerHTML=notifs.map(n=>`
+    <div class="notif-item ${n.leida?'':'unread'}" onclick="markRead(${n.id})">
+      <div class="title">${esc(n.titulo)}</div>
+      <div class="msg">${esc(n.mensaje)}</div>
+      <div class="time">${new Date(n.created_at).toLocaleDateString('es')}</div>
+    </div>
+  `).join('');
+}
+
+async function markRead(id){
+  try{
+    await api(`/api/notifications/${id}/read`,{method:'PUT'});
+    toggleNotif();
+  }catch(err){}
+}
+
+// ── Helpers ──
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML;}
+
+// ── Init ──
+showApp();
+</script>
+</body>
+</html>
